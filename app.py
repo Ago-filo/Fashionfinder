@@ -14,10 +14,11 @@ from fashionfinder.filters import Constraints, evaluate
 from fashionfinder.preferences import parse_constraints
 from fashionfinder.sources import STORES, MODES, targeted
 
-st.set_page_config(page_title="Fashionfinder", layout="wide")
+st.set_page_config(page_title="Fashionfinder", layout="wide", initial_sidebar_state="collapsed")
 st.markdown(
     """
     <style>
+    [data-testid="stMainBlockContainer"] {max-width: 76rem;}
     .st-key-ff_intro {border-bottom: 1px solid rgba(115, 115, 115, .34); padding-bottom: 1rem;}
     .st-key-ff_intro h1 {font-family: Georgia, serif; font-weight: 400;
         font-size: clamp(2.4rem, 6vw, 4.4rem); line-height: 1.02; letter-spacing: -.035em;}
@@ -28,6 +29,7 @@ st.markdown(
     }
     .st-key-ff_workbench [data-testid="stFileUploaderDropzoneInstructions"] {display: none;}
     .st-key-ff_workbench button[kind="primary"] {border-radius: .3rem;}
+    .st-key-ff_action [data-testid="stButton"] {display: flex; justify-content: flex-end;}
     .st-key-ff_results [data-testid="stText"] {white-space: normal; overflow-wrap: anywhere;}
     @media (max-width: 680px) {
         :is(.st-key-ff_workbench, .st-key-ff_results) [data-testid="stHorizontalBlock"] {
@@ -116,7 +118,8 @@ with st.container(key="ff_workbench"):
                 "Indicazioni",
                 placeholder="Es. cappotto cammello, doppiopetto, senza cintura",
             )
-    analyze_clicked = st.button("Analizza la foto", disabled=reference_bytes is None, type="primary")
+    with st.container(key="ff_action"):
+        analyze_clicked = st.button("Analizza la foto", disabled=reference_bytes is None, type="primary")
 
 if analyze_clicked:
     try:
