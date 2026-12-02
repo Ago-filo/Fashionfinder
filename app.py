@@ -164,4 +164,6 @@ if "analysis" in st.session_state:
             if item["url"] in scores:
                 st.write(f"Somiglianza visiva: {scores[item['url']]:.1f}/100")
             st.write(f"Ranking: {value:.1f}/100" if value is not None else "Ranking non disponibile: dati o budget mancanti")
-            st.caption("Fonte: dati dichiarati nella scheda, disponibilità non verificata.")
+            st.write("Disponibilità dichiarata:", p.get("availability") or "Non verificata")
+            st.write("Taglia dichiarata:", p.get("size") or "Non verificata")
+            st.caption("Fonte: scheda prodotto; controlla prezzo, taglia e disponibilità sul sito.")
