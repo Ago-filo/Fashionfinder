@@ -1,20 +1,18 @@
 # Fashionfinder
 
-Ricerca visuale di abbigliamento con AI locale, filtri per materiali e prezzo.
+Prototipo di ricerca visuale di abbigliamento, con AI locale e filtri rigorosi. Nessuna API a pagamento obbligatoria.
 
-## Avvio Windows
-1. Installa Python 3.11 e LM Studio.
-2. In LM Studio scarica un modello vision compatibile (es. Qwen2.5-VL 7B quantizzato con supporto immagini), seleziona Vulkan e avvia il server locale sulla porta 1234.
-3. Esegui `installa.bat`, poi `avvia.bat`.
-4. Carica una foto e inserisci le preferenze.
+## Windows
+1. Installa Python 3.11 e LM Studio. Carica un modello vision compatibile con Vulkan e avvia il server locale sulla porta 1234.
+2. Esegui `installa.bat`. Per il confronto visivo opzionale esegui anche `installa_vision.bat` (download iniziale dei pesi del modello).
+3. Configura SearXNG con un runtime Compose gratuito compatibile; vedi [guida](docs/SETUP.md). Avvia `avvia_ricerca.bat` se usi Docker.
+4. Esegui `diagnostica.bat`, poi `avvia.bat`.
+5. Carica una foto, inserisci le istruzioni, controlla le query prima di inviarle, cerca candidati, verifica le schede e conferma i vincoli. Avvia il confronto visivo se desiderato.
 
-## MVP
-Analisi locale della foto, generazione di query, ricerca tramite link web o istanza SearXNG configurata dall'utente. I risultati SearXNG sono candidati non verificati: non garantiscono prezzo, composizione o disponibilità.
+## Stato
+Ricerca parallela, query per negozi, estrazione JSON-LD e testo HTML esplicitamente etichettato, filtri, confronto FashionCLIP CPU, ranking, preferiti, cronologia e cache SQLite sono implementati come prototipo. Non sono ancora collaudati end-to-end su Windows/AMD. Taglie e disponibilità sono dichiarazioni della pagina, non verifiche in tempo reale. Nessuna garanzia di copertura dei negozi.
 
-## Roadmap
-- Estrazione verificabile di prezzo e composizione dalle schede prodotto.
-- Filtri rigorosi (escludere valori sconosciuti).
-- FashionCLIP per ordinamento visuale.
-- Cache, preferiti, taglie e marketplace.
+## Privacy e limiti
+La foto resta locale. Le query testuali vengono inviate ai motori di ricerca; controllale prima dell'invio. I database locali contengono cronologia e preferiti. Non esporre l'app o SearXNG su Internet. Rispettare le condizioni dei siti; non aggirare blocchi. Il controllo DNS preliminare non elimina tutti i rischi di rete. I costi di elettricità e connessione non sono inclusi nella gratuità del software.
 
-Nessuna chiave a pagamento necessaria. Non pubblicare immagini personali, credenziali o database. Rispettare le condizioni dei siti. La ricerca invia parole chiave al motore scelto, non la foto. Prototipo non ancora testato su Windows/AMD.
+[Roadmap](ROADMAP.md) · Licenza MIT.
