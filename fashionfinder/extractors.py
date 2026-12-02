@@ -52,6 +52,9 @@ def extract_product(html):
         except (InvalidOperation, ValueError, OverflowError):
             pass
     fibers, complete = parse_main(p.get("material"))
+    availability = offers.get("availability") if isinstance(offers,dict) else None
+    stock = availability.rsplit("/",1)[-1] if isinstance(availability,str) else None
+    size = p.get("size") if isinstance(p.get("size"),str) else None
     return {"title":p.get("name"),"image":p.get("image"),"price_eur":price,
             "price_evidence":offers if price is not None else None,
-            "material_raw":p.get("material"),"fibers":fibers if complete else None,"composition_complete":complete}
+            "availability":stock,"size":size,"material_raw":p.get("material"),"fibers":fibers if complete else None,"composition_complete":complete}
