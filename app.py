@@ -41,9 +41,10 @@ photo = st.file_uploader("Foto del capo", type=["jpg", "jpeg", "png", "webp"])
 preferences = st.text_area("Istruzioni", "Almeno 70% lana, massimo 100 euro, niente acrilico.")
 if photo:
     st.image(photo, width=250)
-if st.button("Analizza e cerca", disabled=photo is None):
+if st.button("Analizza foto", disabled=photo is None):
     try:
         st.session_state.pop("analysis", None)
+        st.session_state.pop("reference", None)
         st.session_state.pop("ai_constraints", None)
         st.session_state.pop("candidates", None)
         st.session_state.pop("search_errors", None)
@@ -111,11 +112,18 @@ if "analysis" in st.session_state:
         with st.spinner("Lettura schede prodotto..."):
             st.session_state["enriched"] = enrich(st.session_state["candidates"], limit=verify_limit)
     eligible = []
+    rejected = []
     for item in st.session_state.get("enriched", []):
         p = item.get("product") or {}
         passed, reasons = evaluate(strict, p.get("price_eur"), p.get("fibers"), p.get("composition_complete", False))
         if passed and p:
             eligible.append(item)
+        else:
+            rejected.append((item["title"], reasons if p else [item.get("error") or "Scheda prodotto non riconosciuta"]))
+    with st.expander(f"Esclusi o non verificati ({len(rejected)})"):
+        for title, reasons in rejected:
+            st.write(title)
+            st.caption("; ".join(reasons))
     st.write(f"{len(eligible)} prodotti compatibili con i filtri attivi")
     if eligible and st.button("Confronta immagini con FashionCLIP"):
         try:
@@ -123,7 +131,10 @@ if "analysis" in st.session_state:
                 engine = similarity_model()
                 reference = Image.open(BytesIO(st.session_state["reference"])).convert("RGB")
                 scores, thumbs = {}, {}
-                for item in eligible:
+                failures = 0
+                progress = st.progress(0)
+                for index, item in enumerate(eligible):
+                    progress.progress((index+1)/len(eligible))
                     try:
                         url = image_url(item["product"])
                         if not url:
@@ -132,7 +143,11 @@ if "analysis" in st.session_state:
                         scores[item["url"]] = engine.compare(reference,[im])[0]
                         thumbs[item["url"]] = im
                     except Exception:
+                        failures += 1
                         continue
+                progress.empty()
+                if failures:
+                    st.warning(f"{failures} immagini non elaborate.")
                 st.session_state["visual_scores"] = scores
                 st.session_state["thumbnails"] = thumbs
         except Exception as exc:
