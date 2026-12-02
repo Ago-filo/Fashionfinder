@@ -1,6 +1,6 @@
 from urllib.parse import quote_plus
 from io import BytesIO
-from PIL import Image
+from PIL import Image, ImageOps
 from fashionfinder.images import image_url, download_image
 from fashionfinder.embeddings import FashionSimilarity
 from fashionfinder.ranking import score
@@ -39,9 +39,28 @@ model = st.sidebar.text_input("ID modello LM Studio (vuoto = primo modello caric
 searx = st.sidebar.text_input("URL SearXNG opzionale", "http://127.0.0.1:8080")
 photo = st.file_uploader("Foto del capo", type=["jpg", "jpeg", "png", "webp"])
 preferences = st.text_area("Istruzioni", "Almeno 70% lana, massimo 100 euro, niente acrilico.")
+reference_bytes = None
 if photo:
-    st.image(photo, width=250)
-if st.button("Analizza foto", disabled=photo is None):
+    try:
+        with Image.open(photo) as original:
+            if original.width * original.height > 25_000_000:
+                raise ValueError("Immagine troppo grande")
+            preview = ImageOps.exif_transpose(original).convert("RGB")
+        preview.thumbnail((1600,1600))
+        with st.expander("Ritaglia il capo (facoltativo)"):
+            left,right = st.slider("Area orizzontale %",0,100,(0,100))
+            top,bottom = st.slider("Area verticale %",0,100,(0,100))
+        if left >= right or top >= bottom:
+            raise ValueError("Ritaglio non valido")
+        w,h = preview.size
+        preview = preview.crop((int(w*left/100),int(h*top/100),max(1,int(w*right/100)),max(1,int(h*bottom/100))))
+        buffer = BytesIO()
+        preview.save(buffer,format="JPEG",quality=90)
+        reference_bytes = buffer.getvalue()
+        st.image(preview,width=250)
+    except (OSError,ValueError) as exc:
+        st.error(str(exc))
+if st.button("Analizza foto", disabled=reference_bytes is None):
     try:
         st.session_state.pop("analysis", None)
         st.session_state.pop("reference", None)
@@ -57,9 +76,8 @@ if st.button("Analizza foto", disabled=photo is None):
                 if len(available) != 1:
                     raise ValueError("Seleziona esplicitamente un modello vision in LM Studio.")
                 model = available[0]
-            photo.seek(0)
-            st.session_state["analysis"] = analyze(photo, preferences, model)
-            st.session_state["reference"] = photo.getvalue()
+            st.session_state["analysis"] = analyze(BytesIO(reference_bytes), preferences, model)
+            st.session_state["reference"] = reference_bytes
             store.record(preferences, st.session_state["analysis"]["queries"])
     except Exception as exc:
         st.error(f"Analisi fallita: {exc}. Verifica server LM Studio e modello vision.")
