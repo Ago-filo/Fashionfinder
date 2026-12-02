@@ -3,9 +3,9 @@ address = "127.0.0.1"
 maxUploadSize = 15
 [theme]
 base = "light"
-primaryColor = "#385B50"
-backgroundColor = "#FFFFFF"
-secondaryBackgroundColor = "#F2F5F3"
-textColor = "#202923"
+primaryColor = "#263B55"
+backgroundColor = "#F9F7F1"
+secondaryBackgroundColor = "#EFEBE2"
+textColor = "#242625"
 [browser]
 gatherUsageStats = false
