@@ -3,12 +3,24 @@ from urllib.parse import quote_plus
 import streamlit as st
 from fashionfinder.vision import analyze, models
 from fashionfinder.search import search
+from fashionfinder.storage import Storage
 
 st.set_page_config(page_title="Fashionfinder", page_icon="👕")
 st.title("Fashionfinder")
+store = Storage()
+with st.sidebar.expander("Preferiti"):
+    for url, title in store.favorites():
+        st.link_button(title, url)
+        if st.button("Rimuovi", key="remove_"+url):
+            store.remove(url)
+            st.rerun()
+with st.sidebar.expander("Cronologia"):
+    for prefs, queries_json, created in store.history():
+        st.caption(created)
+        st.write(prefs)
 st.caption("MVP: analisi locale e ricerca di candidati non verificati.")
 model = st.sidebar.text_input("ID modello LM Studio (vuoto = primo modello caricato)")
-searx = st.sidebar.text_input("URL SearXNG opzionale")
+searx = st.sidebar.text_input("URL SearXNG opzionale", "http://127.0.0.1:8080")
 photo = st.file_uploader("Foto del capo", type=["jpg", "jpeg", "png", "webp"])
 preferences = st.text_area("Istruzioni", "Almeno 70% lana, massimo 100 euro, niente acrilico.")
 if photo:
@@ -26,6 +38,7 @@ if st.button("Analizza e cerca", disabled=photo is None):
                 model = available[0]
             photo.seek(0)
             st.session_state["analysis"] = analyze(photo, preferences, model)
+            store.record(preferences, st.session_state["analysis"]["queries"])
     except Exception as exc:
         st.error(f"Analisi fallita: {exc}. Verifica server LM Studio e modello vision.")
 
@@ -46,3 +59,6 @@ if "analysis" in st.session_state:
     for item in st.session_state.get("candidates", []):
         st.link_button(item["title"], item["url"])
         st.caption("Prezzo e composizione non verificati")
+        if st.button("Salva preferito", key="save_"+item["url"]):
+            store.favorite(item["url"], item["title"])
+            st.rerun()
