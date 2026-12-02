@@ -161,6 +161,8 @@ if "analysis" in st.session_state:
             st.link_button(p.get("title") or item["title"], p["source_url"])
             st.write("Prezzo EUR:", p.get("price_eur") if p.get("price_eur") is not None else "Non verificato")
             st.write("Tessuto principale:", p.get("fibers") or "Non verificato")
+            if p.get("composition_complete"):
+                st.caption("Composizione dichiarata: " + str(p.get("material_raw")))
             if item["url"] in scores:
                 st.write(f"Somiglianza visiva: {scores[item['url']]:.1f}/100")
             st.write(f"Ranking: {value:.1f}/100" if value is not None else "Ranking non disponibile: dati o budget mancanti")
