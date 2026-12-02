@@ -1,6 +1,6 @@
 """Conservative extraction from supplied product HTML; no network access."""
 import json
-import re
+from fashionfinder.materials import parse_main
 from html.parser import HTMLParser
 from decimal import Decimal, InvalidOperation
 
@@ -51,6 +51,7 @@ def extract_product(html):
                 price = float(amount)
         except (InvalidOperation, ValueError, OverflowError):
             pass
+    fibers, complete = parse_main(p.get("material"))
     return {"title":p.get("name"),"image":p.get("image"),"price_eur":price,
             "price_evidence":offers if price is not None else None,
-            "material_raw":p.get("material"),"fibers":None,"composition_complete":False}
+            "material_raw":p.get("material"),"fibers":fibers if complete else None,"composition_complete":complete}
