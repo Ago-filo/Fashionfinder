@@ -1,8 +1,8 @@
-from urllib.parse import quote_plus, urlparse
+from urllib.parse import quote_plus
 
-import requests
 import streamlit as st
 from fashionfinder.vision import analyze, models
+from fashionfinder.search import search
 
 st.set_page_config(page_title="Fashionfinder", page_icon="👕")
 st.title("Fashionfinder")
@@ -16,6 +16,8 @@ if photo:
 if st.button("Analizza e cerca", disabled=photo is None):
     try:
         st.session_state.pop("analysis", None)
+        st.session_state.pop("candidates", None)
+        st.session_state.pop("search_errors", None)
         with st.spinner("Analisi locale..."):
             if not model:
                 available = models()
@@ -35,17 +37,12 @@ if "analysis" in st.session_state:
     for q in queries:
         st.link_button(q, "https://www.google.com/search?tbm=shop&q=" + quote_plus(q))
     if searx and st.button("Recupera candidati da SearXNG"):
-        seen = set()
-        for q in queries:
-            try:
-                response = requests.get(searx.rstrip("/") + "/search", params={"q": q, "format": "json"}, timeout=20)
-                response.raise_for_status()
-                for item in response.json().get("results", [])[:15]:
-                    url = item.get("url", "")
-                    if urlparse(url).scheme not in ("http", "https") or url in seen:
-                        continue
-                    seen.add(url)
-                    st.link_button(item.get("title") or url, url)
-                    st.caption("Prezzo e composizione non verificati")
-            except (requests.RequestException, ValueError) as exc:
-                st.warning(f"Ricerca non disponibile: {exc}")
+        with st.spinner("Ricerca parallela..."):
+            candidates, errors = search(searx, queries)
+        st.session_state["candidates"] = candidates
+        st.session_state["search_errors"] = errors
+    for error in st.session_state.get("search_errors", []):
+        st.warning(error)
+    for item in st.session_state.get("candidates", []):
+        st.link_button(item["title"], item["url"])
+        st.caption("Prezzo e composizione non verificati")
