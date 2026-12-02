@@ -36,7 +36,7 @@ def analyze(photo, preferences, model):
     response = requests.post(BASE_URL + "/chat/completions", timeout=(10, 180), json={
         "model": model, "temperature": 0.1, "max_tokens": 900,
         "messages": [
-            {"role": "system", "content": "Analizza il capo visibile. Non dedurre composizioni dalla foto. Restituisci solo JSON: description (stringa), queries (3-5 query shopping in italiano e inglese, senza dati personali)."},
+            {"role": "system", "content": "Analizza il capo visibile. Non dedurre composizioni dalla foto. Restituisci solo JSON: description (stringa), queries (3-5 query shopping in italiano e inglese, senza dati personali), constraints (oggetto con max_price_eur numero o null, min_fibers e max_fibers dizionari fibra: percentuale; includi solo vincoli espliciti, non preferenze)."},
             {"role": "user", "content": [
                 {"type": "text", "text": preferences},
                 {"type": "image_url", "image_url": {"url": "data:image/jpeg;base64," + encoded}}
