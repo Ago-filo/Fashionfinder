@@ -6,6 +6,7 @@ from fashionfinder.search import search
 from fashionfinder.storage import Storage
 from fashionfinder.pages import enrich
 from fashionfinder.filters import Constraints, evaluate
+from fashionfinder.preferences import parse_constraints
 
 st.set_page_config(page_title="Fashionfinder", page_icon="👕")
 st.title("Fashionfinder")
@@ -30,6 +31,7 @@ if photo:
 if st.button("Analizza e cerca", disabled=photo is None):
     try:
         st.session_state.pop("analysis", None)
+        st.session_state.pop("ai_constraints", None)
         st.session_state.pop("candidates", None)
         st.session_state.pop("search_errors", None)
         st.session_state.pop("enriched", None)
@@ -68,12 +70,24 @@ if "analysis" in st.session_state:
             st.rerun()
 
     st.subheader("Verifica prodotti")
+    suggested = None
+    if "constraints" in result:
+        try:
+            suggested = parse_constraints(result["constraints"])
+            st.write("Vincoli suggeriti dall’AI:", result["constraints"])
+        except ValueError as exc:
+            st.warning(str(exc))
+    use_suggested = st.checkbox("Applica i vincoli AI mostrati sopra", disabled=suggested is None, key="ai_constraints")
     budget = st.number_input("Prezzo massimo EUR (0 = nessun limite)", min_value=0.0, value=0.0)
     wool = st.slider("Lana minima %", 0, 100, 0)
     cotton = st.slider("Cotone minimo %", 0, 100, 0)
     no_acrylic = st.checkbox("Escludi acrilico nel tessuto principale")
     strict = Constraints(budget or None, {k:v for k,v in {"lana":wool,"cotone":cotton}.items() if v}, {"acrilico":0} if no_acrylic else {})
-    st.caption("I filtri numerici sono espliciti; le istruzioni libere per ora guidano solo le query.")
+    if use_suggested and suggested is not None:
+        strict = suggested
+        st.caption("Vincoli AI confermati: sostituiscono i controlli manuali.")
+    else:
+        st.caption("Sono attivi soltanto i filtri manuali.")
     if st.session_state.get("candidates") and st.button("Verifica prime 20 pagine consentite"):
         with st.spinner("Lettura schede prodotto..."):
             st.session_state["enriched"] = enrich(st.session_state["candidates"])
