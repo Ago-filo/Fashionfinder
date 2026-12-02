@@ -8,7 +8,11 @@ from PIL import Image
 BASE_URL = "http://127.0.0.1:1234/v1"
 
 def models():
-    response = requests.get(BASE_URL + "/models", timeout=10)
+    with requests.Session() as session:
+        session.trust_env = False
+        response = session.get(BASE_URL + "/models", timeout=10, allow_redirects=False)
+    if response.status_code != 200:
+        raise ValueError("Server locale non disponibile")
     response.raise_for_status()
     return [m["id"] for m in response.json()["data"]]
 
@@ -33,7 +37,9 @@ def analyze(photo, preferences, model):
         buffer = io.BytesIO()
         image.convert("RGB").save(buffer, format="JPEG")
     encoded = base64.b64encode(buffer.getvalue()).decode("ascii")
-    response = requests.post(BASE_URL + "/chat/completions", timeout=(10, 180), json={
+    with requests.Session() as session:
+        session.trust_env = False
+        response = session.post(BASE_URL + "/chat/completions", timeout=(10, 180), allow_redirects=False, json={
         "model": model, "temperature": 0.1, "max_tokens": 900,
         "messages": [
             {"role": "system", "content": "Analizza il capo visibile. Non dedurre composizioni dalla foto. Restituisci solo JSON: description (stringa), queries (3-5 query shopping in italiano e inglese, senza dati personali), constraints (oggetto con max_price_eur numero o null, min_fibers e max_fibers dizionari fibra: percentuale; includi solo vincoli espliciti, non preferenze)."},
@@ -42,5 +48,6 @@ def analyze(photo, preferences, model):
                 {"type": "image_url", "image_url": {"url": "data:image/jpeg;base64," + encoded}}
             ]}
         ]})
-    response.raise_for_status()
+    if response.status_code != 200:
+        raise ValueError(f"Errore server locale: {response.status_code}")
     return parse_analysis(response.json()["choices"][0]["message"]["content"])
