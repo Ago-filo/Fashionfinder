@@ -5,6 +5,7 @@ from urllib.parse import urlsplit, urljoin
 from concurrent.futures import ThreadPoolExecutor
 import requests
 from fashionfinder.extractors import extract_product
+from fashionfinder.cache import ProductCache
 
 def public_url(url):
     p = urlsplit(url)
@@ -42,9 +43,16 @@ def fetch_product(url):
     raise ValueError("Troppi redirect")
 
 def enrich(candidates, limit=20):
+    cache = ProductCache()
     def one(candidate):
         try:
-            return {**candidate,"product":fetch_product(candidate["url"])}
+            url = candidate["url"]
+            product = cache.get(url)
+            if product is None:
+                product = fetch_product(url)
+                if product:
+                    cache.put(url, product)
+            return {**candidate,"product":product}
         except (requests.RequestException, OSError, ValueError) as exc:
             return {**candidate,"product":None,"error":str(exc)}
     with ThreadPoolExecutor(max_workers=2) as pool:
