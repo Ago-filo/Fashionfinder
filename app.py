@@ -130,6 +130,7 @@ if "analysis" in st.session_state:
             with st.spinner("Confronto locale su CPU..."):
                 engine = similarity_model()
                 reference = Image.open(BytesIO(st.session_state["reference"])).convert("RGB")
+                reference_vector = engine.encode([reference])
                 scores, thumbs = {}, {}
                 failures = 0
                 progress = st.progress(0)
@@ -140,7 +141,7 @@ if "analysis" in st.session_state:
                         if not url:
                             continue
                         im = download_image(url)
-                        scores[item["url"]] = engine.compare(reference,[im])[0]
+                        scores[item["url"]] = engine.compare_encoded(reference_vector,[im])[0]
                         thumbs[item["url"]] = im
                     except Exception:
                         failures += 1
