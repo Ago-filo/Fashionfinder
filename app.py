@@ -4,6 +4,8 @@ import streamlit as st
 from fashionfinder.vision import analyze, models
 from fashionfinder.search import search
 from fashionfinder.storage import Storage
+from fashionfinder.pages import enrich
+from fashionfinder.filters import Constraints, evaluate
 
 st.set_page_config(page_title="Fashionfinder", page_icon="👕")
 st.title("Fashionfinder")
@@ -30,6 +32,7 @@ if st.button("Analizza e cerca", disabled=photo is None):
         st.session_state.pop("analysis", None)
         st.session_state.pop("candidates", None)
         st.session_state.pop("search_errors", None)
+        st.session_state.pop("enriched", None)
         with st.spinner("Analisi locale..."):
             if not model:
                 available = models()
@@ -53,6 +56,7 @@ if "analysis" in st.session_state:
         with st.spinner("Ricerca parallela..."):
             candidates, errors = search(searx, queries)
         st.session_state["candidates"] = candidates
+        st.session_state.pop("enriched", None)
         st.session_state["search_errors"] = errors
     for error in st.session_state.get("search_errors", []):
         st.warning(error)
@@ -62,3 +66,23 @@ if "analysis" in st.session_state:
         if st.button("Salva preferito", key="save_"+item["url"]):
             store.favorite(item["url"], item["title"])
             st.rerun()
+
+    st.subheader("Verifica prodotti")
+    budget = st.number_input("Prezzo massimo EUR (0 = nessun limite)", min_value=0.0, value=0.0)
+    wool = st.slider("Lana minima %", 0, 100, 0)
+    cotton = st.slider("Cotone minimo %", 0, 100, 0)
+    no_acrylic = st.checkbox("Escludi acrilico nel tessuto principale")
+    strict = Constraints(budget or None, {k:v for k,v in {"lana":wool,"cotone":cotton}.items() if v}, {"acrilico":0} if no_acrylic else {})
+    st.caption("I filtri numerici sono espliciti; le istruzioni libere per ora guidano solo le query.")
+    if st.session_state.get("candidates") and st.button("Verifica prime 20 pagine consentite"):
+        with st.spinner("Lettura schede prodotto..."):
+            st.session_state["enriched"] = enrich(st.session_state["candidates"])
+    for item in st.session_state.get("enriched", []):
+        p = item.get("product") or {}
+        passed, reasons = evaluate(strict, p.get("price_eur"), p.get("fibers"), p.get("composition_complete", False))
+        if not passed or not p:
+            continue
+        st.link_button(p.get("title") or item["title"], p["source_url"])
+        st.write("Prezzo EUR:", p.get("price_eur") if p.get("price_eur") is not None else "Non verificato")
+        st.write("Tessuto principale:", p.get("fibers") or "Non verificato")
+        st.caption("Fonte: dati dichiarati nella scheda, disponibilità non verificata.")
