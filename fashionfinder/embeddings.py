@@ -1,5 +1,4 @@
 """Optional local FashionCLIP inference on CPU, without paid APIs."""
-from PIL import Image
 
 class FashionSimilarity:
     def __init__(self):
@@ -18,12 +17,14 @@ class FashionSimilarity:
                 output = output.pooler_output
             return self.torch.nn.functional.normalize(output, dim=-1)
 
-    def compare(self, reference, candidates):
+    def compare_encoded(self, ref, candidates):
         if not candidates:
             return []
-        ref = self.encode([reference])
         scores = []
         for start in range(0, len(candidates), 4):
             vectors = self.encode(candidates[start:start+4])
             scores.extend((vectors @ ref.T).flatten().clamp(0,1).mul(100).tolist())
         return scores
+
+    def compare(self, reference, candidates):
+        return self.compare_encoded(self.encode([reference]), candidates)
