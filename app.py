@@ -12,8 +12,9 @@ from fashionfinder.storage import Storage
 from fashionfinder.pages import enrich
 from fashionfinder.filters import Constraints, evaluate
 from fashionfinder.preferences import parse_constraints
+from fashionfinder.sources import STORES, MODES, targeted
 
-st.set_page_config(page_title="Fashionfinder", page_icon="👕")
+st.set_page_config(page_title="Fashionfinder", page_icon="👕", layout="wide")
 @st.cache_resource
 def similarity_model():
     return FashionSimilarity()
@@ -30,7 +31,10 @@ with st.sidebar.expander("Cronologia"):
     for prefs, queries_json, created in store.history():
         st.caption(created)
         st.write(prefs)
-st.caption("MVP: analisi locale e ricerca di candidati non verificati.")
+st.caption("Ricerca visuale locale · risultati da verificare sulle schede originali")
+mode = st.sidebar.selectbox("Profondità ricerca", list(MODES), index=1)
+selected_stores = st.sidebar.multiselect("Negozi da cercare", list(STORES))
+search_limit, verify_limit = MODES[mode]
 model = st.sidebar.text_input("ID modello LM Studio (vuoto = primo modello caricato)")
 searx = st.sidebar.text_input("URL SearXNG opzionale", "http://127.0.0.1:8080")
 photo = st.file_uploader("Foto del capo", type=["jpg", "jpeg", "png", "webp"])
@@ -68,18 +72,21 @@ if "analysis" in st.session_state:
         st.link_button(q, "https://www.google.com/search?tbm=shop&q=" + quote_plus(q))
     if searx and st.button("Recupera candidati da SearXNG"):
         with st.spinner("Ricerca parallela..."):
-            candidates, errors = search(searx, queries)
+            candidates, errors = search(searx, targeted(queries, selected_stores), limit=search_limit)
         st.session_state["candidates"] = candidates
         st.session_state.pop("enriched", None)
         st.session_state["search_errors"] = errors
+        st.session_state.pop("visual_scores", None)
+        st.session_state.pop("thumbnails", None)
     for error in st.session_state.get("search_errors", []):
         st.warning(error)
-    for item in st.session_state.get("candidates", []):
-        st.link_button(item["title"], item["url"])
-        st.caption("Prezzo e composizione non verificati")
-        if st.button("Salva preferito", key="save_"+item["url"]):
-            store.favorite(item["url"], item["title"])
-            st.rerun()
+    with st.expander("Candidati non verificati"):
+        for item in st.session_state.get("candidates", []):
+            st.link_button(item["title"], item["url"])
+            st.caption("Prezzo e composizione non verificati")
+            if st.button("Salva preferito", key="save_"+item["url"]):
+                store.favorite(item["url"], item["title"])
+                st.rerun()
 
     st.subheader("Verifica prodotti")
     suggested = None
@@ -100,9 +107,9 @@ if "analysis" in st.session_state:
         st.caption("Vincoli AI confermati: sostituiscono i controlli manuali.")
     else:
         st.caption("Sono attivi soltanto i filtri manuali.")
-    if st.session_state.get("candidates") and st.button("Verifica prime 20 pagine consentite"):
+    if st.session_state.get("candidates") and st.button(f"Verifica fino a {verify_limit} pagine consentite"):
         with st.spinner("Lettura schede prodotto..."):
-            st.session_state["enriched"] = enrich(st.session_state["candidates"])
+            st.session_state["enriched"] = enrich(st.session_state["candidates"], limit=verify_limit)
     eligible = []
     for item in st.session_state.get("enriched", []):
         p = item.get("product") or {}
