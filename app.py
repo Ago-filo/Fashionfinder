@@ -1,4 +1,9 @@
 from urllib.parse import quote_plus
+from io import BytesIO
+from PIL import Image
+from fashionfinder.images import image_url, download_image
+from fashionfinder.embeddings import FashionSimilarity
+from fashionfinder.ranking import score
 
 import streamlit as st
 from fashionfinder.vision import analyze, models
@@ -9,6 +14,10 @@ from fashionfinder.filters import Constraints, evaluate
 from fashionfinder.preferences import parse_constraints
 
 st.set_page_config(page_title="Fashionfinder", page_icon="👕")
+@st.cache_resource
+def similarity_model():
+    return FashionSimilarity()
+
 st.title("Fashionfinder")
 store = Storage()
 with st.sidebar.expander("Preferiti"):
@@ -35,6 +44,8 @@ if st.button("Analizza e cerca", disabled=photo is None):
         st.session_state.pop("candidates", None)
         st.session_state.pop("search_errors", None)
         st.session_state.pop("enriched", None)
+        st.session_state.pop("visual_scores", None)
+        st.session_state.pop("thumbnails", None)
         with st.spinner("Analisi locale..."):
             if not model:
                 available = models()
@@ -43,6 +54,7 @@ if st.button("Analizza e cerca", disabled=photo is None):
                 model = available[0]
             photo.seek(0)
             st.session_state["analysis"] = analyze(photo, preferences, model)
+            st.session_state["reference"] = photo.getvalue()
             store.record(preferences, st.session_state["analysis"]["queries"])
     except Exception as exc:
         st.error(f"Analisi fallita: {exc}. Verifica server LM Studio e modello vision.")
@@ -91,12 +103,58 @@ if "analysis" in st.session_state:
     if st.session_state.get("candidates") and st.button("Verifica prime 20 pagine consentite"):
         with st.spinner("Lettura schede prodotto..."):
             st.session_state["enriched"] = enrich(st.session_state["candidates"])
+    eligible = []
     for item in st.session_state.get("enriched", []):
         p = item.get("product") or {}
         passed, reasons = evaluate(strict, p.get("price_eur"), p.get("fibers"), p.get("composition_complete", False))
-        if not passed or not p:
-            continue
-        st.link_button(p.get("title") or item["title"], p["source_url"])
-        st.write("Prezzo EUR:", p.get("price_eur") if p.get("price_eur") is not None else "Non verificato")
-        st.write("Tessuto principale:", p.get("fibers") or "Non verificato")
-        st.caption("Fonte: dati dichiarati nella scheda, disponibilità non verificata.")
+        if passed and p:
+            eligible.append(item)
+    st.write(f"{len(eligible)} prodotti compatibili con i filtri attivi")
+    if eligible and st.button("Confronta immagini con FashionCLIP"):
+        try:
+            with st.spinner("Confronto locale su CPU..."):
+                engine = similarity_model()
+                reference = Image.open(BytesIO(st.session_state["reference"])).convert("RGB")
+                scores, thumbs = {}, {}
+                for item in eligible:
+                    try:
+                        url = image_url(item["product"])
+                        if not url:
+                            continue
+                        im = download_image(url)
+                        scores[item["url"]] = engine.compare(reference,[im])[0]
+                        thumbs[item["url"]] = im
+                    except Exception:
+                        continue
+                st.session_state["visual_scores"] = scores
+                st.session_state["thumbnails"] = thumbs
+        except Exception as exc:
+            st.error(f"FashionCLIP non disponibile: {exc}. Esegui installa_vision.bat.")
+    scores = st.session_state.get("visual_scores", {})
+    thumbs = st.session_state.get("thumbnails", {})
+    visual_weight = st.slider("Peso somiglianza",0,100,60)
+    material_weight = st.slider("Peso fibre naturali",0,100,25)
+    price_weight = st.slider("Peso convenienza",0,100,15)
+    weights = (visual_weight,material_weight,price_weight)
+    def rank(item):
+        p = item["product"]
+        fibers = p.get("fibers")
+        material = sum(fibers.get(k,0) for k in ("lana","cotone","lino","seta","cashmere")) if fibers else None
+        price = p.get("price_eur")
+        cap = strict.max_price_eur
+        economy = max(0,100*(1-price/cap)) if price is not None and cap and cap>0 else None
+        return score(scores.get(item["url"]),material,economy,weights) if sum(weights) else None
+    ranked = [(rank(item),item) for item in eligible]
+    ranked.sort(key=lambda pair: pair[0] if pair[0] is not None else -1,reverse=True)
+    for value,item in ranked:
+        p = item["product"]
+        with st.container(border=True):
+            if item["url"] in thumbs:
+                st.image(thumbs[item["url"]],width=150)
+            st.link_button(p.get("title") or item["title"], p["source_url"])
+            st.write("Prezzo EUR:", p.get("price_eur") if p.get("price_eur") is not None else "Non verificato")
+            st.write("Tessuto principale:", p.get("fibers") or "Non verificato")
+            if item["url"] in scores:
+                st.write(f"Somiglianza visiva: {scores[item['url']]:.1f}/100")
+            st.write(f"Ranking: {value:.1f}/100" if value is not None else "Ranking non disponibile: dati o budget mancanti")
+            st.caption("Fonte: dati dichiarati nella scheda, disponibilità non verificata.")
